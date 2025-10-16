@@ -1,8 +1,8 @@
 /*!
 * \file shape3d.cpp
 * \brief 3d形状纯虚基类
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #include"Shape3D.h"

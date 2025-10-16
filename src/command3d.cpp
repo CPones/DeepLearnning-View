@@ -1,8 +1,8 @@
 /*!
 * \file command3d.cpp
 * \brief 圆形形状类
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 

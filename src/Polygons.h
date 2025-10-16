@@ -1,8 +1,8 @@
 /*!
 * \file Polygons.h
 * \brief 多边形形状类
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #ifndef POLYGONS_H

@@ -1,8 +1,8 @@
 ﻿/*!
 * \file mainwindow.cpp
 * \brief 主窗口
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #include<QMenuBar>
@@ -114,6 +114,11 @@ MainWindow::MainWindow(QWidget *parent)
 
     //当标签列表中的标注选中状态发生改变时，中心组件同步
     connect(labelsinit->lw,&QListWidget::itemSelectionChanged,centralwidget,&My::CentralWidget::changeSelected);
+
+    //当检测完成时，更新文件列表的勾选状态
+    connect(this,&MainWindow::detectionResult,this,[=](const QString& fileName, bool hasTargets){
+        filesinit->updateFileCheckState(fileName, hasTargets);
+    });
 
     //调整窗口大小
     resize(1200,800);

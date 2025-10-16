@@ -2,8 +2,8 @@
 * \file main.cpp
 * \brief 主函数文件
 * \mainpage a image annotation software for 2D or 3D images
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 * \version 0.1.0
 */
 

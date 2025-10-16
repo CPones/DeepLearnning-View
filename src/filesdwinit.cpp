@@ -1,8 +1,8 @@
 /*!
 * \file filesdwinit.cpp
 * \brief 文件列表管理组件
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #include"mainwindow.h"
@@ -57,7 +57,14 @@ bool FilesDWInit::openFile(QString &fileName, QString &dirName){
     int temp=0;
     for(int i=0;i<fileNames.length();i++){
         QListWidgetItem* item=new QListWidgetItem();
-        item->setCheckState(Qt::CheckState::Unchecked);//设置item的勾选状态为未选中状态
+        
+        // 检查是否已有检测状态，如果有则恢复勾选状态
+        if(detectionStates.contains(fileNames[i])){
+            item->setCheckState(detectionStates[fileNames[i]] ? Qt::CheckState::Checked : Qt::CheckState::Unchecked);
+        } else {
+            item->setCheckState(Qt::CheckState::Unchecked);//设置item的勾选状态为未选中状态
+        }
+        
         item->setText(fileNames[i]);
         lw->addItem(item);
         // 若打开了文件夹的某张图像，文件列表设置为选中状态
@@ -100,7 +107,14 @@ bool FilesDWInit::openDir(QString &fileName, QString &dirName){
     fileName=fileNames[0];
     for(int i=0;i<fileNames.length();i++){
         QListWidgetItem* item=new QListWidgetItem();
-        item->setCheckState(Qt::CheckState::Unchecked);
+        
+        // 检查是否已有检测状态，如果有则恢复勾选状态
+        if(detectionStates.contains(fileNames[i])){
+            item->setCheckState(detectionStates[fileNames[i]] ? Qt::CheckState::Checked : Qt::CheckState::Unchecked);
+        } else {
+            item->setCheckState(Qt::CheckState::Unchecked);
+        }
+        
         item->setText(fileNames[i]);
         lw->addItem(item);
     }
@@ -115,7 +129,16 @@ bool FilesDWInit::openDir(QString &fileName, QString &dirName){
 /// 保证只有一个item为checked，后续可扩展开发
 void FilesDWInit::changeState(QListWidgetItem* previous){
     if(previous==nullptr)return;
-    previous->setCheckState(Qt::CheckState::Unchecked);
+    
+    // 根据检测状态设置之前项目的勾选状态，而不是强制取消勾选
+    QString previousFileName = previous->text();
+    if(detectionStates.contains(previousFileName)){
+        previous->setCheckState(detectionStates[previousFileName] ? Qt::CheckState::Checked : Qt::CheckState::Unchecked);
+    } else {
+        previous->setCheckState(Qt::CheckState::Unchecked);
+    }
+    
+    // 当前选中的项目始终设置为勾选（表示当前正在查看）
     lw->currentItem()->setCheckState(Qt::CheckState::Checked);
 }
 
@@ -143,5 +166,21 @@ bool FilesDWInit::prevImage(QString& fileName){
     }
     else{
         return false; // 已经是第一张
+    }
+}
+
+/// \brief 根据检测结果更新文件勾选状态
+void FilesDWInit::updateFileCheckState(const QString& fileName, bool hasTargets){
+    // 保存检测状态到内存
+    detectionStates[fileName] = hasTargets;
+    
+    // 查找对应的文件项
+    for(int i = 0; i < lw->count(); i++){
+        QListWidgetItem* item = lw->item(i);
+        if(item && item->text() == fileName){
+            // 根据检测结果设置勾选状态：有目标勾选，无目标不勾选
+            item->setCheckState(hasTargets ? Qt::Checked : Qt::Unchecked);
+            break;
+        }
     }
 }

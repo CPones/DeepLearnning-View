@@ -1,8 +1,8 @@
 /*!
 * \file Rectangle3D.h
 * \brief 3d长方体形状类，用于3d状态检测标注
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #ifndef RECTANGLE3D_H

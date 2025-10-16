@@ -1,8 +1,8 @@
 /*!
 * \file MenubarInit.h
 * \brief 菜单栏管理组件
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #ifndef MENUBAR_H
@@ -35,8 +35,8 @@ public:
         menu2->setObjectName("Edit");
         QMenu* menu3=mbar->addMenu("View");
         menu3->setObjectName("View");
-        QMenu* menu4=mbar->addMenu("Onnx");
-        menu4->setObjectName("Onnx");
+        QMenu* menu4=mbar->addMenu("Model");
+        menu4->setObjectName("Model");
         QMenu* menu5=mbar->addMenu("Help");
         menu5->setObjectName("Help");
     }

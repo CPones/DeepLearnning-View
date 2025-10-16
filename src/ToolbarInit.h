@@ -1,8 +1,8 @@
 /*!
 * \file ToolbarInit.h
 * \brief 工具栏管理组件
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #ifndef TOOLBAR_H

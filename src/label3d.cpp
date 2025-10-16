@@ -1,8 +1,8 @@
 /*!
 * \file label3d.cpp
 * \brief 3d绘制图片及标注类
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #include<QPainter>

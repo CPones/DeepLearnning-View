@@ -1,8 +1,8 @@
 /*!
 * \file centralwinit2D.cpp
 * \brief 2d中心组件类
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #include<QJsonDocument>
@@ -74,39 +74,51 @@ void CentralWInit2D::parse(const QString &fileName,const QString &labelfileName)
             if(!detPathQ.isEmpty()){
                 auto detection = new YoloDetection;
                 if (detection->initOnnxModel(detPathQ.toStdString())) {
-				detection->setParameters(conf_threshold, iou_threshold, mask_threshold, conversionCode);
-				auto det = detection->inference(imgPath);
-				outImg = detection->draw(imgPath, det);
+                    detection->setParameters(conf_threshold, iou_threshold, mask_threshold, conversionCode);
+                    auto det = detection->inference(imgPath);
+                    outImg = detection->draw(imgPath, det);
+                    
+                    // 发出检测结果信号：有目标返回true，无目标返回false
+                    bool hasTargets = !det.empty();
+                    emit mw->detectionResult(QString::fromStdString(imgPath), hasTargets);
                 }
                 delete detection;
             }
-		}
+        }
         else if(mw && mw->onnxMode==1){
             QString segPathQ = mw->onnxPathSeg.isEmpty() ? QString("./onnxFile/yolov11n-seg.onnx") : mw->onnxPathSeg;
             segPathQ = mw->resolveSafeOnnxPath(segPathQ);
             if(!segPathQ.isEmpty()){
                 auto segmention = new YoloSegmention;
                 if (segmention->initOnnxModel(segPathQ.toStdString())) {
-				segmention->setParameters(conf_threshold, iou_threshold, mask_threshold, conversionCode);
-				auto seg = segmention->inference(imgPath);
-				outImg = segmention->draw(imgPath, seg);
+                    segmention->setParameters(conf_threshold, iou_threshold, mask_threshold, conversionCode);
+                    auto seg = segmention->inference(imgPath);
+                    outImg = segmention->draw(imgPath, seg);
+                    
+                    // 发出检测结果信号：有目标返回true，无目标返回false
+                    bool hasTargets = !seg.empty();
+                    emit mw->detectionResult(QString::fromStdString(imgPath), hasTargets);
                 }
                 delete segmention;
             }
-		}
+        }
         else if(mw && mw->onnxMode==2){
             QString posePathQ = mw->onnxPathPose.isEmpty() ? QString("./onnxFile/yolov11n-pose.onnx") : mw->onnxPathPose;
             posePathQ = mw->resolveSafeOnnxPath(posePathQ);
             if(!posePathQ.isEmpty()){
                 auto pose = new YoloPose;
                 if (pose->initOnnxModel(posePathQ.toStdString())) {
-				pose->setParameters(conf_threshold, iou_threshold, mask_threshold, conversionCode);
-				auto pr = pose->inference(imgPath);
-				outImg = pose->draw(imgPath, pr);
+                    pose->setParameters(conf_threshold, iou_threshold, mask_threshold, conversionCode);
+                    auto pr = pose->inference(imgPath);
+                    outImg = pose->draw(imgPath, pr);
+                    
+                    // 发出检测结果信号：有目标返回true，无目标返回false
+                    bool hasTargets = !pr.empty();
+                    emit mw->detectionResult(QString::fromStdString(imgPath), hasTargets);
                 }
                 delete pose;
             }
-		}
+        }
 
 		if (!outImg.empty()) {
 			cv::Mat rgbImg;

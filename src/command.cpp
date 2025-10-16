@@ -1,8 +1,8 @@
 /*!
 * \file command.cpp
 * \brief 命令栈基类
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #include"Command.h"

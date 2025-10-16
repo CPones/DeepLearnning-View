@@ -1,8 +1,8 @@
 /*!
 * \file mainwindow.h
 * \brief 主窗口
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #ifndef MAINWINDOW_H
@@ -81,6 +81,9 @@ public:
 
     /// \brief 状态初始化信号
     void statusInit(bool b);
+
+    /// \brief 检测结果信号
+    void detectionResult(QString fileName, bool hasTargets);
 
 public:
 

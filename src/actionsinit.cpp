@@ -1,8 +1,8 @@
 /*!
 * \file actionsinit.cpp
 * \brief 负责所有QAction管理的组件
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #include"ActionsInit.h"
@@ -418,19 +418,22 @@ void ActionsInit::setUp(QMainWindow* w1){
     connect(a45,&QAction::triggered,w,&MainWindow::toggle3d);
     map->insert("3D",a45);
 
-    // Onnx 菜单动作
+    // Model菜单动作
     QAction* onnxDet=new QAction(w);
     onnxDet->setText("Select Detection Weights");
+    onnxDet->setIcon(QIcon(QPixmap(":/icons/icons/open.png")));
     connect(onnxDet,&QAction::triggered,w,&MainWindow::selectOnnxDet);
     map->insert("OnnxDet",onnxDet);
 
     QAction* onnxSeg=new QAction(w);
     onnxSeg->setText("Select Segmentation Weights");
+    onnxSeg->setIcon(QIcon(QPixmap(":/icons/icons/open.png")));
     connect(onnxSeg,&QAction::triggered,w,&MainWindow::selectOnnxSeg);
     map->insert("OnnxSeg",onnxSeg);
 
     QAction* onnxPose=new QAction(w);
     onnxPose->setText("Select Pose Weights");
+    onnxPose->setIcon(QIcon(QPixmap(":/icons/icons/open.png")));
     connect(onnxPose,&QAction::triggered,w,&MainWindow::selectOnnxPose);
     map->insert("OnnxPose",onnxPose);
 
@@ -458,8 +461,8 @@ void ActionsInit::setUp(QMenuBar* mbar){
     //视图菜单
     QMenu* menu3=mbar->findChild<QMenu*>("View",Qt::FindDirectChildrenOnly);
     
-    //Onnx菜单
-    QMenu* menuOnnx=mbar->findChild<QMenu*>("Onnx",Qt::FindDirectChildrenOnly);
+    //模型菜单
+    QMenu* menu4=mbar->findChild<QMenu*>("Model", Qt::FindDirectChildrenOnly);
 
     menu1->addAction(map->value("Open"));
     menu1->addAction(map->value("Next Image"));
@@ -473,7 +476,6 @@ void ActionsInit::setUp(QMenuBar* mbar){
     menu1->addAction(map->value("Close"));
     menu1->addAction(map->value("Delete File"));
     menu1->addAction(map->value("Quit"));
-
 
     menu2->addAction(map->value("Create Brush"));
     menu2->addAction(map->value("Edit Brush"));
@@ -507,12 +509,9 @@ void ActionsInit::setUp(QMenuBar* mbar){
     menu3->addAction(map->value("Original size"));
     menu3->addAction(map->value("Fit Window"));
 
-    // Onnx 菜单项
-    if(menuOnnx){
-        menuOnnx->addAction(map->value("OnnxDet"));
-        menuOnnx->addAction(map->value("OnnxSeg"));
-        menuOnnx->addAction(map->value("OnnxPose"));
-    }
+    menu4->addAction(map->value("OnnxDet"));
+    menu4->addAction(map->value("OnnxSeg"));
+    menu4->addAction(map->value("OnnxPose"));
 }
 
 

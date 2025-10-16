@@ -1,8 +1,8 @@
 /*!
 * \file FilesDWInit.h
 * \brief 文件列表管理组件
-* \author 王澳
-* \date 2019.09
+* \author 陈攀
+* \date 2025.10.01
 */
 
 #ifndef FILES_H
@@ -55,6 +55,12 @@ public:
 
     /// \brief 上一张图片
     bool prevImage(QString& fileName);
+
+    /// \brief 根据检测结果更新文件勾选状态
+    void updateFileCheckState(const QString& fileName, bool hasTargets);
+
+    /// \brief 检测状态存储（内存中）
+    QMap<QString, bool> detectionStates;
 };
 
 #endif // FILES_H
