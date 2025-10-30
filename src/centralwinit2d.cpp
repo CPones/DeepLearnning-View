@@ -13,6 +13,9 @@
 #include<QKeyEvent>
 #include<QColorDialog>
 #include<QCursor>
+#include<QFile>
+#include<QFileInfo>
+#include<QTextStream>
 #include<math.h>
 #include"mainwindow.h"
 #include"Shape2D.h"
@@ -77,7 +80,99 @@ void CentralWInit2D::parse(const QString &fileName,const QString &labelfileName)
                 if (detection->initOnnxModel(detPathQ.toStdString())) {
                     detection->setParameters(conf_threshold, iou_threshold, mask_threshold, conversionCode);
                     auto det = detection->inference(imgPath);
-                    outImg = detection->draw(imgPath, det);
+                    //outImg = detection->draw(imgPath, det);
+
+                    // 保存为 YOLO txt（cx, cy, w, h 相对归一化）
+                    if(!det.empty()){
+                        cv::Mat orig = cv::imread(imgPath, cv::IMREAD_COLOR);
+                        if(!orig.empty()){
+                            const int W = orig.cols;
+                            const int H = orig.rows;
+                            QFileInfo fi(QString::fromStdString(imgPath));
+                            QString txtPath = fi.absoluteDir().absolutePath()+"/"+fi.baseName()+".txt";
+                            QString classesPath = fi.absoluteDir().absolutePath()+"/classes.txt";
+                            QFile f(txtPath);
+                            if(f.open(QIODevice::WriteOnly | QIODevice::Truncate)){
+                                QTextStream ts(&f);
+                                ts.setRealNumberNotation(QTextStream::FixedNotation);
+                                ts.setRealNumberPrecision(6);
+                                int maxClassId = -1;
+                                for(const auto& d : det){
+                                    double x = static_cast<double>(d.bboxes.x);
+                                    double y = static_cast<double>(d.bboxes.y);
+                                    double w = static_cast<double>(d.bboxes.width);
+                                    double h = static_cast<double>(d.bboxes.height);
+                                    if(W>0 && H>0 && w>0 && h>0){
+                                        double cx = (x + w/2.0) / static_cast<double>(W);
+                                        double cy = (y + h/2.0) / static_cast<double>(H);
+                                        double ww = w / static_cast<double>(W);
+                                        double hh = h / static_cast<double>(H);
+                                        int cls = d.class_id;
+                                        if(cls > maxClassId) maxClassId = cls;
+                                        ts << cls << " " << cx << " " << cy << " " << ww << " " << hh << "\n";
+                                    }
+                                }
+                                f.close();
+
+                                // 生成/更新 classes.txt：按索引顺序一行一个类别名
+                                // 若已存在，保留已有名称，只补足缺失索引；默认占位名为 "class_{i}"
+                                QStringList lines;
+                                if(QFile::exists(classesPath)){
+                                    QFile cfIn(classesPath);
+                                    if(cfIn.open(QIODevice::ReadOnly)){
+                                        QTextStream in(&cfIn);
+                                        while(!in.atEnd()){
+                                            lines << in.readLine().trimmed();
+                                        }
+                                        cfIn.close();
+                                    }
+                                }
+                                int needSize = maxClassId + 1;
+                                if(needSize > 0){
+                                    while(lines.size() < needSize){
+                                        lines << QString("class_%1").arg(lines.size());
+                                    }
+                                    QFile cfOut(classesPath);
+                                    if(cfOut.open(QIODevice::WriteOnly | QIODevice::Truncate)){
+                                        QTextStream out(&cfOut);
+                                        for(int i=0;i<lines.size();++i){
+                                            out << lines[i] << "\n";
+                                        }
+                                        cfOut.close();
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // 检测无目标，将图片加入nodet.csv（绝对路径,文件名, 一行一个，避免重复）
+                        QFileInfo fi(QString::fromStdString(imgPath));
+                        QString csvPath = fi.absoluteDir().absolutePath()+"/nodet.csv";
+                        QString absImg = fi.absoluteFilePath();
+                        QString baseName = fi.fileName();
+                        QString line = absImg + "," + baseName;
+                        bool alreadyExists = false;
+                        // 判断是否已存在（避免重复）
+                        if(QFile::exists(csvPath)){
+                            QFile cfIn(csvPath);
+                            if(cfIn.open(QIODevice::ReadOnly)){
+                                QTextStream in(&cfIn);
+                                while(!in.atEnd()){
+                                    if(in.readLine().trimmed() == line){
+                                        alreadyExists = true; break;
+                                    }
+                                }
+                                cfIn.close();
+                            }
+                        }
+                        if(!alreadyExists){
+                            QFile cfOut(csvPath);
+                            if(cfOut.open(QIODevice::Append | QIODevice::Text)){
+                                QTextStream out(&cfOut);
+                                out << line << "\n";
+                                cfOut.close();
+                            }
+                        }
+                    }
                     
                     // 发出检测结果信号：有目标返回true，无目标返回false
                     bool hasTargets = !det.empty();

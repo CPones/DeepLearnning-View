@@ -136,7 +136,7 @@ MainWindow::MainWindow(QWidget *parent)
     resize(1200,800);
 
     //设置窗口图标
-    this->setWindowTitle("DL1.0");
+    this->setWindowTitle("DL1.1");
     this->setWindowIcon(QIcon(":/icons/icons/dl.jpeg"));
 
     // 默认开启自动保存
@@ -618,6 +618,14 @@ void MainWindow::keyPressEvent(QKeyEvent *event){
     // 单键快捷键：W -> 创建矩形（仅 2D 模式）
     if(event->key()==Qt::Key_W && mode==My::TwoD){
         createrectangle();
+        return;
+    }
+
+    // ESC 优先关闭推理 onnx，如果当前有推理模式
+    if(event->key()==Qt::Key_Escape && onnxMode != -1){
+        onnxMode = -1;
+        updateOnnxModeLabel();
+        // 若有推理相关 UI/信号也可在这里刷新
         return;
     }
 
