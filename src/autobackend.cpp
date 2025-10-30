@@ -397,14 +397,14 @@ void AutoBackendOnnx::postprocess_detects(cv::Mat& output0, ImageInfo image_info
         {
             masks.emplace_back(pdata + 4 + class_names_num, pdata + data_width);
             class_ids.push_back(class_id.x);
-            confidences.push_back((float) max_conf);
+            confidences.push_back((float)max_conf);
 
             float out_w = pdata[2];
             float out_h = pdata[3];
             float out_left = MAX((pdata[0] - 0.5 * out_w + 0.5), 0);
             float out_top = MAX((pdata[1] - 0.5 * out_h + 0.5), 0);
 
-            cv::Rect_ <float> bbox = cv::Rect_ <float> (out_left, out_top, (out_w + 0.5), (out_h + 0.5));
+            cv::Rect_ <float> bbox = cv::Rect_ <float>(out_left, out_top, (out_w + 0.5), (out_h + 0.5));
             cv::Rect_<float> scaled_bbox = scale_boxes(getCvSize(), bbox, image_info.raw_size);
 
             boxes.push_back(scaled_bbox);
@@ -423,7 +423,7 @@ void AutoBackendOnnx::postprocess_detects(cv::Mat& output0, ImageInfo image_info
 }
 
 void AutoBackendOnnx::postprocess_kpts(cv::Mat& output0, ImageInfo& image_info, std::vector<YoloResults>& output,
-                                          int& class_names_num, float& conf_threshold, float& iou_threshold)
+    int& class_names_num, float& conf_threshold, float& iou_threshold)
 {
     std::vector<cv::Rect> boxes;
     std::vector<float> confidences;
@@ -431,7 +431,7 @@ void AutoBackendOnnx::postprocess_kpts(cv::Mat& output0, ImageInfo& image_info, 
     std::vector<std::vector<float>> rest;
     std::tie(boxes, confidences, class_ids, rest) = non_max_suppression(output0, class_names_num, output0.cols, conf_threshold, iou_threshold);
     cv::Size img1_shape = getCvSize();
-    auto bound_bbox = cv::Rect_ <float> (0, 0, image_info.raw_size.width, image_info.raw_size.height);
+    auto bound_bbox = cv::Rect_ <float>(0, 0, image_info.raw_size.width, image_info.raw_size.height);
     for (int i = 0; i < boxes.size(); i++) {
         //             pred[:, :4] = ops.scale_boxes(img.shape[2:], pred[:, :4], shape).round()
         //            pred_kpts = pred[:, 6:].view(len(pred), *self.model.kpt_shape) if len(pred) else pred[:, 6:]
@@ -447,12 +447,12 @@ void AutoBackendOnnx::postprocess_kpts(cv::Mat& output0, ImageInfo& image_info, 
         cv::Rect_<float> bbox = boxes[i];
         auto scaled_bbox = scale_boxes(img1_shape, bbox, image_info.raw_size);
         scaled_bbox = scaled_bbox & bound_bbox;
-//        cv::Mat kpt = cv::Mat(rest[i]).t();
-//        scale_coords(img1_shape, kpt, image_info.raw_size);
-        // TODO: overload scale_coords so that will accept cv::Mat of shape [17, 3]
-        //      so that it will be more similar to what we have in python
+        //        cv::Mat kpt = cv::Mat(rest[i]).t();
+        //        scale_coords(img1_shape, kpt, image_info.raw_size);
+                // TODO: overload scale_coords so that will accept cv::Mat of shape [17, 3]
+                //      so that it will be more similar to what we have in python
         std::vector<float> kpt = scale_coords(img1_shape, rest[i], image_info.raw_size);
-        YoloResults tmp_res = { class_ids[i], confidences[i], scaled_bbox, {}, kpt};
+        YoloResults tmp_res = { class_ids[i], confidences[i], scaled_bbox, {}, kpt };
         output.push_back(tmp_res);
     }
 }
@@ -498,7 +498,7 @@ void AutoBackendOnnx::_get_mask2(const cv::Mat& masks_features,
 
 void AutoBackendOnnx::fill_blob(cv::Mat& image, float*& blob, std::vector<int64_t>& inputTensorShape) {
 
-	cv::Mat floatImage;
+    cv::Mat floatImage;
     if (inputTensorShape.empty())
     {
         inputTensorShape = getInputTensorShape();

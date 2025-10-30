@@ -193,7 +193,7 @@ void ActionsInit::setUp(QMainWindow* w1){
     map->insert("Create LineStrip",a18);
 
 
-    //另存文件
+    //编辑多边形
     QAction* a19=new QAction(w);
     a19->setText("Edit\nPolygons");
     a19->setEnabled(false);
@@ -203,7 +203,7 @@ void ActionsInit::setUp(QMainWindow* w1){
     connect(a19,&QAction::triggered,w,&MainWindow::editpolygons);
     map->insert("Edit Polygons",a19);
 
-    //编辑label
+    //编辑标签
     QAction* a20=new QAction(w);
     a20->setText("Edit\nLabel");
     a20->setEnabled(false);
@@ -287,7 +287,7 @@ void ActionsInit::setUp(QMainWindow* w1){
     connect(a30,&QAction::triggered,w,&MainWindow::polygonlabels);
     map->insert("Polygon Labels",a30);
 
-    //显示文件列表
+    //显示文件列表file list
     QAction* a31=new QAction(w);
     a31->setText("File List");
     a31->setCheckable(true);
@@ -555,32 +555,30 @@ void ActionsInit::setUp(QStatusBar* sbar){
 /// \brief 工具栏所有动作的初始化
 void ActionsInit::setUp(QToolBar* tbar){
     // 菜单
-    tbar->addAction(map->value("Open"));
     tbar->addAction(map->value("Open Dir"));
     tbar->addAction(map->value("Next Image"));
     tbar->addAction(map->value("Prev Image"));
     tbar->addAction(map->value("Playback"));
     tbar->addAction(map->value("Fit Window"));
+    tbar->addAction(map->value("Create Rectangle"));
     tbar->addSeparator();
 
     // 视图
+    tbar->addAction(map->value("Open"));
     tbar->addAction(map->value("Save"));
     tbar->addAction(map->value("Zoom In"));
     tbar->addAction(map->value("Zoom Out"));
     tbar->addSeparator();
 
     // 标注
-    tbar->addAction(map->value("Create Brush"));
-    tbar->addAction(map->value("Edit Brush"));
-    tbar->addAction(map->value("Create Polygons"));
-    tbar->addAction(map->value("Create Rectangle"));
+
     tbar->addAction(map->value("Edit Color"));
     tbar->addAction(map->value("Edit Polygons"));
     tbar->addAction(map->value("Delete Polygons"));
     tbar->addAction(map->value("Edit Label"));
     tbar->addAction(map->value("Magnifier"));
     tbar->addAction(map->value("Undo"));
-    tbar->addAction(map->value("Redo")); 
+    tbar->addAction(map->value("Redo"));
 }
 
 
@@ -626,37 +624,55 @@ void ActionsInit::disableAction(QString s){
 
 /// \brief 主窗口状态改变时，会调用该函数同步更改动作的状态
 void ActionsInit::setStatus(My::Status status){
+
+    // 安全设置动作状态的辅助函数
+    auto setActionState = [this](const QString& actionName, bool enabled) {
+        if (map->contains(actionName)) {
+            QAction* action = map->value(actionName);
+            if (action) {
+                action->setEnabled(enabled);
+            } else {
+                qWarning() << "Action is null:" << actionName;
+            }
+        } else {
+            qWarning() << "Action not found:" << actionName;
+        }
+    };
+
     if(status==My::Status::Edit){
-        map->value("Edit Polygons")->setEnabled(false);
-        map->value("Duplicate Polygons")->setEnabled(false);
-        map->value("Edit Label")->setEnabled(false);
-        map->value("Delete Polygons")->setEnabled(false);
-        map->value("Delete Label")->setEnabled(false);
-        map->value("Undo")->setEnabled(true);
-        map->value("Redo")->setEnabled(true);
-        map->value("Create Polygons")->setEnabled(true);
-        map->value("Create Brush")->setEnabled(true);
-        map->value("Edit Brush")->setEnabled(false);
-        map->value("Create Rectangle")->setEnabled(true);
-        map->value("Create Curve")->setEnabled(true);
-        map->value("Undo last point")->setEnabled(false);
-        map->value("Create Circle")->setEnabled(true);
+        // Edit 模式配置
+        setActionState("Edit Polygons", false);
+        setActionState("Duplicate Polygons", false);
+        setActionState("Edit Label", false);
+        setActionState("Delete Polygons", false);
+        setActionState("Delete Label", false);
+        setActionState("Undo", true);
+        setActionState("Redo", true);
+        setActionState("Create Polygons", true);
+        setActionState("Create Brush", true);
+        setActionState("Edit Brush", false);
+        setActionState("Create Rectangle", true);
+        setActionState("Create Curve", true);
+        setActionState("Undo last point", false);
+        setActionState("Create Circle", true);
     }
     if(status==My::Status::Create){
-        map->value("Edit Polygons")->setEnabled(true);
-        map->value("Duplicate Polygons")->setEnabled(false);
-        map->value("Edit Label")->setEnabled(false);
-        map->value("Delete Polygons")->setEnabled(false);
-        map->value("Delete Label")->setEnabled(false);
-        map->value("Undo last point")->setEnabled(true);
+        // Create 模式配置
+        setActionState("Edit Polygons", true);
+        setActionState("Duplicate Polygons", false);
+        setActionState("Edit Label", false);
+        setActionState("Delete Polygons", false);
+        setActionState("Delete Label", false);
+        setActionState("Undo last point", true);
     }
     if(status==My::Status::Focus){
-        map->value("Edit Polygons")->setEnabled(false);
-        map->value("Duplicate Polygons")->setEnabled(true);
-        map->value("Edit Label")->setEnabled(true);
-        map->value("Delete Polygons")->setEnabled(true);
-        map->value("Delete Label")->setEnabled(true);
-        map->value("Undo last point")->setEnabled(false);
+        // Focus 模式配置
+        setActionState("Edit Polygons", false);
+        setActionState("Duplicate Polygons", true);
+        setActionState("Edit Label", true);
+        setActionState("Delete Polygons", true);
+        setActionState("Delete Label", true);
+        setActionState("Undo last point", false);
     }
 }
 

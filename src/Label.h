@@ -49,6 +49,10 @@ public:
     /// \brief 默认放大倍数
     float zoomLevel=1.0;
 
+    /// \brief 最小/最大缩放倍数
+    float minZoomLevel=0.1f;
+    float maxZoomLevel=10.0f;
+
     /// \brief 是否开启放大镜
     bool MagniFier=false;
 
@@ -60,6 +64,12 @@ public:
 
     /// \brief 每次移动标注形状的总偏移量
     float YOffsetSum=0;
+
+    /// \brief 是否处于平移拖拽状态
+    bool isPanning=false;
+
+    /// \brief 记录平移拖拽上一次全局坐标
+    QPoint lastPanGlobalPos;
 
 public:
     /// \brief 标注形状列表
@@ -89,6 +99,9 @@ public:
 
     // 主要功能：处理鼠标释放事件，用于结束标注事件或结束拖动形状
     void mouseReleaseEvent(QMouseEvent* event);
+
+    // 主要功能：处理鼠标滚轮事件，用于图像缩放
+    void wheelEvent(QWheelEvent* event);
     ~Label(){
         delete pixmap;
     }

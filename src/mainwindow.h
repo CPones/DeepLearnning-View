@@ -25,6 +25,10 @@
 #include"CentralWInit3D.h"
 #include<QLabel>
 
+QT_BEGIN_NAMESPACE
+namespace Ui { class MainWindow; }
+QT_END_NAMESPACE
+
 /// \brief 主窗口
 ///
 /// MainWindow 类是主窗口类，采用
@@ -37,25 +41,40 @@ class MainWindow : public QMainWindow
 {
     Q_OBJECT
 
+public:
+    /// \brief 构造函数
+    //MainWindow(QWidget *parent = 0);
+    explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow();
+
+private:
+    Ui::MainWindow *ui;
+
 private:
     //控件初始化部分
 
     /// \brief 动作管理组件
+    /// QAction
     ActionsInit* actionsinit;
 
     /// \brief 菜单栏管理组件
+    /// QMenuBar->QMenu
     MenubarInit* mbarinit;
 
     /// \brief 工具栏管理组件
+    /// QToolBar->QAction
     ToolbarInit* tbarinit;
 
     /// \brief 标签列表管理组件
+    /// QDockWidget->QListWidge->QListWidgetItem
     LabelsDWInit* labelsinit;
 
     /// \brief 文件列表管理组件
+    /// QDockWidget->QListWidge->QListWidgetItem
     FilesDWInit* filesinit;
 
     /// \brief 状态栏管理组件
+    /// QStatusBar->QAction
     StatusbarInit* sbarinit;
 
     /// \brief 中心组件
@@ -222,11 +241,6 @@ public:
     void stopPlayback();
     void togglePlayback();
 
-    /// \brief 构造函数
-    MainWindow(QWidget *parent = 0);
-
-    ~MainWindow();
-
     /// \brief onnx 权重路径（若为空则使用默认内置路径）
     QString onnxPathDet;
     QString onnxPathSeg;
@@ -257,6 +271,21 @@ public:
 
     /// \brief 关闭事件重写
     void closeEvent(QCloseEvent* event);
+
+    /// \brief 自动保存：是否开启
+    bool autosaveEnabled = false;
+
+    /// \brief 自动保存定时器（去抖，单次）
+    QTimer* autosaveTimer = nullptr;
+
+    /// \brief 自动保存延迟毫秒
+    int autosaveDelayMs = 800;
+
+    /// \brief 计划一次自动保存（去抖）
+    void scheduleAutosave();
+
+    /// \brief 执行自动保存（无提示）
+    void performAutosave();
 };
 
 #endif // MAINWINDOW_H

@@ -12,6 +12,7 @@
 #include<QInputDialog>
 #include<QKeyEvent>
 #include<QColorDialog>
+#include<QCursor>
 #include<math.h>
 #include"mainwindow.h"
 #include"Shape2D.h"
@@ -146,7 +147,6 @@ void CentralWInit2D::parse(const QString &fileName,const QString &labelfileName)
         temp.push_back(label->shapes[i]);
     }
 
-
     emit labelsFinished(temp);
 }
 
@@ -176,10 +176,15 @@ void CentralWInit2D::changeSelected(){
     
     //获取标签列表组件
     QListWidget* lw=qobject_cast<QListWidget*>(sender());
+    if(lw==nullptr){
+        return;
+    }
     int temp=lw->count();
     
     //同步选中状态，若被选中，则改变形状的填充状态为被选中，同时改变当前标注值即current。若不被选中，则反之
-    for(int index=0;index<lw->count();index++){
+    for(int index=0; index<lw->count(); index++){
+        // 防越界：当标签列表数量与形状数量不一致时，跳过无效索引
+        if(index >= label->shapes.length()) continue;
         if(lw->item(index)->isSelected()){
             label->shapes[index]->isFill=true;
             temp=index;
@@ -188,11 +193,12 @@ void CentralWInit2D::changeSelected(){
     }
     
     //若无被选中的标注，则更新current为-1；反之则为被选中的序号
-    if(temp==lw->count())label->current=-1;
-    else label->current=temp;
+    if(temp==lw->count()) label->current=-1;
+    else if(temp < label->shapes.length()) label->current=temp;
+    else label->current=-1;
     
     //改变current的同时，发出信号，使mainwindow改变为Focus状态，该状态下可对标注进行响应的更改
-    if(label->current!=-1)emit selectedChanged(label->current,true);
+    if(label->current!=-1) emit selectedChanged(label->current,true);
     
     //更新
     label->update();
@@ -215,6 +221,13 @@ void CentralWInit2D::createShape(My::shapeStatus s){
     
     //同步更改label的状态
     label->status=s;
+
+    // 根据形状类型设置鼠标样式：矩形时显示十字光标，否则恢复默认
+    if(s==My::RectangleShape){
+        label->setCursor(QCursor(Qt::CrossCursor));
+    } else {
+        label->unsetCursor();
+    }
     
     //如果之前是选中状态即Focus状态，则发射信号，使mainwindow进入创建状态
     if(label->current!=-1)emit(selectedChanged(label->current,false));

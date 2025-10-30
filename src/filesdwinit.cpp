@@ -24,7 +24,7 @@ void FilesDWInit::setUp(QMainWindow *w)
 /// \brief 打开文件
 bool FilesDWInit::openFile(QString &fileName, QString &dirName){
 
-    //打开文件, 弹出文件选择对话框。
+    //打开文件, 弹出文件选择对话框，支持打开默认的历史设置。
     QSettings settings("Labelme-DeepLearning","LabelMe");
     QString lastDir = settings.value("openImageDir", QDir::homePath()).toString();
     fileName=QFileDialog::getOpenFileName(this,"Open an Image",lastDir,\
@@ -36,8 +36,8 @@ bool FilesDWInit::openFile(QString &fileName, QString &dirName){
     else{
         // 获取文件所在的目录路径
         QFileInfo fileInfo(fileName);
-        dirName=fileInfo.absoluteDir().absolutePath();
-        settings.setValue("openImageDir", dirName);
+        dirName=fileInfo.absoluteDir().absolutePath();//获取文件夹的绝对路径
+        settings.setValue("openImageDir", dirName);// 历史路径的设置
     }
 
     //递归遍历当前目录下的所有图片文件
@@ -47,7 +47,7 @@ bool FilesDWInit::openFile(QString &fileName, QString &dirName){
     QDirIterator iter(dirName,filters,QDir::Files,QDirIterator::Subdirectories);
     while(iter.hasNext()){
         iter.next();
-        fileNames.append(iter.fileInfo().absoluteFilePath());
+        fileNames.append(iter.fileInfo().absoluteFilePath());//获取文件的绝对路径列表
     }
 
     //移除之前目录里的图片列表
@@ -93,7 +93,7 @@ bool FilesDWInit::openDir(QString &fileName, QString &dirName){
     QStringList filters;
     QStringList fileNames;
     filters<<"*.jpg"<<"*.bmp"<<"*.jpeg"<<"*.png"<<"*.gif";
-    QDirIterator iter(dirName,filters,QDir::Files,QDirIterator::Subdirectories);
+    QDirIterator iter(dirName,filters,QDir::Files,QDirIterator::Subdirectories);// 递归所有子文件夹
     while(iter.hasNext()){
         iter.next();
         fileNames.append(iter.fileInfo().absoluteFilePath());
@@ -126,9 +126,15 @@ bool FilesDWInit::openDir(QString &fileName, QString &dirName){
 
 /// \brief 改变item的checkstate状态
 ///
-/// 保证只有一个item为checked，后续可扩展开发
+/// 选中的item为checked，有检测结果的item为checked
 void FilesDWInit::changeState(QListWidgetItem* previous){
-    if(previous==nullptr)return;
+    if(previous==nullptr){
+        // 没有上一个条目则尽力确保当前条目为勾选
+        if(lw && lw->currentItem()){
+            lw->currentItem()->setCheckState(Qt::CheckState::Checked);
+        }
+        return;
+    }
     
     // 根据检测状态设置之前项目的勾选状态，而不是强制取消勾选
     QString previousFileName = previous->text();
@@ -139,16 +145,19 @@ void FilesDWInit::changeState(QListWidgetItem* previous){
     }
     
     // 当前选中的项目始终设置为勾选（表示当前正在查看）
-    lw->currentItem()->setCheckState(Qt::CheckState::Checked);
+    if(lw && lw->currentItem()){
+        lw->currentItem()->setCheckState(Qt::CheckState::Checked);
+    }
 }
 
 
 /// \brief 下一张图片
 bool FilesDWInit::nextImage(QString& fileName){
+    if(!lw || !lw->currentItem()) return false;
     int index=lw->row(lw->currentItem());
     if(index<lw->count()-1){
         lw->setCurrentItem(lw->item(index+1));
-        fileName=lw->item(index+1)->text();
+        if(lw->item(index+1)) fileName=lw->item(index+1)->text();
         return true; // 成功切换到下一张
     }
     else{
@@ -158,10 +167,11 @@ bool FilesDWInit::nextImage(QString& fileName){
 
 /// \brief 上一张图片
 bool FilesDWInit::prevImage(QString& fileName){
+    if(!lw || !lw->currentItem()) return false;
     int index=lw->row(lw->currentItem());
     if(index>0){
         lw->setCurrentItem(lw->item(index-1));
-        fileName=lw->item(index-1)->text();
+        if(lw->item(index-1)) fileName=lw->item(index-1)->text();
         return true; // 成功切换到上一张
     }
     else{

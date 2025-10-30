@@ -70,6 +70,9 @@ public:
     /// \brief 编辑标注形状的颜色
     virtual void editColor();
 
+    /// \brief 获取内部滚动区域（供 Label 缩放/平移时调节滚动条）
+    QScrollArea* getScrollArea(){ return sarea; }
+
     /// \brief 放大功能
     virtual void zoomIn();
 

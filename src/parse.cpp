@@ -17,9 +17,11 @@
 #include"Rectangle3D.h"
 #include"Label.h"
 #include"Label3D.h"
+#include<QTextStream>
+#include<cmath>
 
 
-/// \brief 解析2d图片以及标注信息
+/// \brief 解析2d图片以及标注信息（仅 YOLO txt）
 void My::Parse::parse(const QString& fileName,QList<My::Shape2D*>& shapes,const QString& labelfileName){
 
     //先清空标注形状列表
@@ -29,159 +31,117 @@ void My::Parse::parse(const QString& fileName,QList<My::Shape2D*>& shapes,const 
     }
     shapes.clear();
 
-    //若无指明的标注文件，则默认为同名加json后缀
+    // 仅 YOLO txt
     QFileInfo fileInfo(fileName);
-    QString labelFileName;
-    if(labelfileName.isEmpty())labelFileName=fileInfo.absoluteDir().absolutePath()+"/"+fileInfo.baseName()+".json";
-    else labelFileName=labelfileName;
-    QFile labelfile(labelFileName);
-    if(!labelfile.exists()){return;}
-    if(!labelfile.open(QIODevice::ReadOnly)){
-        qDebug()<<"some error when read the file"<<endl;
+    QString defaultTxt  = fileInfo.absoluteDir().absolutePath()+"/"+fileInfo.baseName()+".txt";
+    QString labelFileName = labelfileName.isEmpty() ? defaultTxt : labelfileName;
+
+    QFile txtFile(labelFileName);
+    if(!txtFile.exists()) return;
+    if(!txtFile.open(QIODevice::ReadOnly)){
+        qDebug()<<"some error when read the txt file"<<endl;
         return;
     }
-    QByteArray allData=labelfile.readAll();
-    QJsonParseError jsonError;
-    QJsonDocument jsonDoc(QJsonDocument::fromJson(allData,&jsonError));
+    QTextStream in(&txtFile);
+    while(!in.atEnd()){
+        const QString line = in.readLine().trimmed();
+        if(line.isEmpty()) continue;
+        QStringList parts = line.split(QRegExp("\\s+"), Qt::SkipEmptyParts);
+        if(parts.size() < 5) continue;
 
-    if(jsonError.error!=QJsonParseError::NoError){
-        qDebug()<<"json parse error"<<endl;
-        return;
+        bool ok0=false, ok1=false, ok2=false, ok3=false, ok4=false;
+        int cls = parts[0].toInt(&ok0);
+        double cx = parts[1].toDouble(&ok1);
+        double cy = parts[2].toDouble(&ok2);
+        double w  = parts[3].toDouble(&ok3);
+        double h  = parts[4].toDouble(&ok4);
+        if(!(ok0&&ok1&&ok2&&ok3&&ok4)) continue;
+
+        // 归一化裁剪
+        auto clamp01 = [](double v){ return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v); };
+        cx = clamp01(cx); cy = clamp01(cy);
+        w  = std::max(0.0, std::min(1.0, w));
+        h  = std::max(0.0, std::min(1.0, h));
+        if(w<=0.0 || h<=0.0) continue;
+
+        double x = cx - w/2.0;
+        double y = cy - h/2.0;
+        double x1 = clamp01(x);
+        double y1 = clamp01(y);
+        double x2 = clamp01(x + w);
+        double y2 = clamp01(y + h);
+        double ww = x2 - x1;
+        double hh = y2 - y1;
+        if(ww<=0.0 || hh<=0.0) continue;
+
+        My::Rectangle* rectangleShape=new My::Rectangle();
+        rectangleShape->width=float(ww);
+        rectangleShape->height=float(hh);
+        rectangleShape->label=QString::number(cls);
+        rectangleShape->color=QColor(100,255,0,100);
+        rectangleShape->points.append(QPointF(qreal(x1), qreal(y1)));
+        shapes.append(rectangleShape);
     }
-    if(jsonDoc.isNull()||jsonDoc.isEmpty()){return;}
-    QVariantList dataList=jsonDoc.toVariant().toList();
-
-    //解析json文件
-    foreach(QVariant data,dataList){
-        QVariantMap dataMap=data.toMap();
-        QString type=dataMap.value("type").toString();
-        QString label=dataMap.value("label").toString();
-        QVariantList colorList=dataMap.value("color").toList();
-        QVariantList pointsList=dataMap.value("points").toList();
-        if(type.isNull()||label.isNull()){
-            qDebug()<<"No Type or Label"<<endl;
-        }
-        int r=colorList[0].toInt();
-        int g=colorList[1].toInt();
-        int b=colorList[2].toInt();
-        int a=colorList.value(3,100).toInt();
-        QColor color(r,g,b,a);
-
-        My::Shape2D* shape;
-        if(type=="Brush"){
-            My::Brush* brushShape=new My::Brush();
-            foreach(QVariant r,dataMap.value("radius").toList()){
-                brushShape->radius.append(r.toFloat());
-            }
-            shape=brushShape;
-            shape->label=label;
-            shape->color=color;
-        }
-        else if(type=="Rectangle"){
-            My::Rectangle* rectangleShape=new My::Rectangle();
-            rectangleShape->width=dataMap.value("width").toFloat();
-            rectangleShape->height=dataMap.value("height").toFloat();
-            shape=rectangleShape;
-            shape->label=label;
-            shape->color=color;
-        }
-        else if(type=="Polygons"){
-            shape=new My::Polygons();
-            shape->label=label;
-            shape->color=color;
-        }
-        else if(type=="Circle"){
-            My::Circle* circleShape=new My::Circle();
-            circleShape->radius=dataMap.value("radius").toFloat();
-            shape=circleShape;
-            shape->label=label;
-            shape->color=color;
-        }
-        else if(type=="Curve"){
-            shape=new My::Curve();
-            shape->label=label;
-            shape->color=color;
-        }
-        else{
-            qDebug()<<"Not Support Shape"<<endl;
-            return;
-        }
-        foreach(QVariant points,pointsList){
-            float point1=points.toList()[0].toFloat();
-            float point2=points.toList()[1].toFloat();
-            QPointF point=QPointF(qreal(point1),qreal(point2));
-            shape->points.append(point);
-        }
-
-        shapes.append(shape);
-    }
+    txtFile.close();
+    return;
 }
 
 
-/// \brief 2d图片以及标注信息的保存写入
+/// \brief 2d图片以及标注信息的保存写入（仅 YOLO txt）
 void My::Parse::write(const QString& fileName,QList<My::Shape2D*>& shapes){
-
-    //形成json格式
     QFileInfo fileInfo(fileName);
-    QString labelFileName=fileInfo.absoluteDir().absolutePath()+"/"+fileInfo.baseName()+".json";
-    QFile labelfile(labelFileName);
-    QJsonArray jsonArray;
-    foreach(My::Shape2D* shape,shapes){
-        QJsonObject obj;
-        QJsonArray colors;
-        QJsonArray points;
-        colors.append(shape->color.red());
-        colors.append(shape->color.green());
-        colors.append(shape->color.blue());
-        colors.append(shape->color.alpha());
-        foreach(QPointF p,shape->points){
-            QJsonArray a;
-            a.append(p.x());
-            a.append(p.y());
-            points.append(a);
-        }
-        obj.insert("color",colors);
-        obj.insert("points",points);
-        obj.insert("label",shape->label);
-        if(shape->type==My::Shape::Brush){
-            My::Brush* brush=dynamic_cast<My::Brush*>(shape);
-            QJsonArray radius;
-            obj.insert("type","Brush");
-            obj.insert("shape","circle");
-            for(int i=0;i<brush->radius.length();i++){
-                    radius.append(brush->radius[i]);
-            }
-
-            obj.insert("radius",radius);
-        }
-        if(shape->type==My::Shape::Rectangle){
-            My::Rectangle* rectangle=dynamic_cast<My::Rectangle*>(shape);
-            obj.insert("type","Rectangle");
-            obj.insert("width",rectangle->width);
-            obj.insert("height",rectangle->height);
-        }
-        if(shape->type==My::Shape::Polygons){
-            obj.insert("type","Polygons");
-        }
-        if(shape->type==My::Shape::Circle){
-            My::Circle* circle=dynamic_cast<My::Circle*>(shape);
-            obj.insert("type","Circle");
-            obj.insert("radius",circle->radius);
-        }
-        if(shape->type==My::Shape::Curve){
-            obj.insert("type","Curve");
-        }
-        jsonArray.append(obj);
-    }
-
-    //写入文件
-    QJsonDocument doc(jsonArray);
-    QByteArray ba=doc.toJson(QJsonDocument::Indented);
-    if(!labelfile.open(QIODevice::WriteOnly)){
+    QString yoloFileName = fileInfo.absoluteDir().absolutePath()+"/"+fileInfo.baseName()+".txt";
+    QFile yolofile(yoloFileName);
+    if(!yolofile.open(QIODevice::WriteOnly | QIODevice::Truncate)){
         qDebug()<<"file write error"<<endl;
+        return;
     }
-    labelfile.write(ba);
-    labelfile.close();
+    QTextStream ts(&yolofile);
+    ts.setRealNumberNotation(QTextStream::FixedNotation);
+    ts.setRealNumberPrecision(6);
+
+    for(My::Shape2D* shape : shapes){
+        if(shape==nullptr) continue;
+        if(shape->type!=My::Shape::Rectangle) continue;
+        if(shape->isHide) continue; // 隐藏的不导出
+
+        My::Rectangle* rect = dynamic_cast<My::Rectangle*>(shape);
+        if(rect==nullptr) continue;
+        if(shape->points.isEmpty()) continue;
+
+        // 左上角与尺寸（内部为归一化值）
+        double x = shape->points[0].x();
+        double y = shape->points[0].y();
+        double w = rect->width;
+        double h = rect->height;
+
+        // 允许负宽高 => 规范化到左上角 + 正宽高
+        if(w < 0){ x = x + w; w = -w; }
+        if(h < 0){ y = y + h; h = -h; }
+
+        // 限制到 [0,1]
+        auto clamp01 = [](double v){ return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v); };
+        double x1 = clamp01(x);
+        double y1 = clamp01(y);
+        double x2 = clamp01(x + w);
+        double y2 = clamp01(y + h);
+
+        double ww = x2 - x1;
+        double hh = y2 - y1;
+        if(ww <= 0.0 || hh <= 0.0) continue; // 无效框
+
+        double cx = x1 + ww/2.0;
+        double cy = y1 + hh/2.0;
+
+        // 类别：若 label 可解析为整数则用其值，否则为 0
+        bool ok=false;
+        int cls = shape->label.toInt(&ok);
+        if(!ok) cls = 0;
+
+        ts << cls << " " << cx << " " << cy << " " << ww << " " << hh << "\n";
+    }
+
+    yolofile.close();
 }
 
 

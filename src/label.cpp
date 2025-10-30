@@ -7,6 +7,9 @@
 
 #include<QDebug>
 #include<QPainter>
+#include<QScrollBar>
+#include<QScrollArea>
+#include<QWheelEvent>
 #include<QInputDialog>
 #include"mainwindow.h"
 #include"Label.h"
@@ -48,8 +51,17 @@ void My::Label::paintEvent(QPaintEvent *event){
     }
 }
 
-/// \brief 重写鼠标移动事件的处理
+/// \brief 重写鼠标按下事件的处理
 void My::Label::mousePressEvent(QMouseEvent *event){
+
+    // 平移模式：左键（仅在非标注交互状态）开始平移，避免与形状创建/编辑冲突
+    if(event->button()==Qt::LeftButton && status==My::NoShape){
+        isPanning=true;
+        lastPanGlobalPos=event->globalPos();
+        setCursor(Qt::ClosedHandCursor);
+        event->accept();
+        return;
+    }
 
     //更新当前鼠标所在位置
     float x=event->x();
@@ -228,6 +240,22 @@ void My::Label::mousePressEvent(QMouseEvent *event){
 /// \brief 重写鼠标移动事件的处理
 void My::Label::mouseMoveEvent(QMouseEvent *event){
 
+    // 若处于平移模式，拖动滚动条实现平移
+    if(isPanning){
+        auto sarea = manager ? manager->getScrollArea() : nullptr;
+        if(sarea){
+            QPoint delta = event->globalPos() - lastPanGlobalPos;
+            lastPanGlobalPos = event->globalPos();
+            // 负号：鼠标向右拖动，内容应向右移动 => 滚动条减小
+            auto hBar = sarea->horizontalScrollBar();
+            auto vBar = sarea->verticalScrollBar();
+            if(hBar) hBar->setValue(hBar->value() - delta.x());
+            if(vBar) vBar->setValue(vBar->value() - delta.y());
+        }
+        event->accept();
+        return;
+    }
+
     //状态栏显示坐标
     MainWindow* w=qobject_cast<MainWindow*>(manager->parent());
 
@@ -403,6 +431,15 @@ void My::Label::mouseMoveEvent(QMouseEvent *event){
 
 /// \brief 重写释放鼠标事件的处理
 void My::Label::mouseReleaseEvent(QMouseEvent *event){
+    // 结束平移模式
+    if(isPanning && event->button()==Qt::LeftButton){
+        isPanning=false;
+        // 根据当前状态恢复合适的光标
+        if(status==My::InShape) setCursor(Qt::OpenHandCursor);
+        else setCursor(Qt::ArrowCursor);
+        event->accept();
+        return;
+    }
     if(status==My::NoShape){
         return;
     }
@@ -434,5 +471,56 @@ void My::Label::mouseReleaseEvent(QMouseEvent *event){
     }
 }
 
+/// \brief 重写鼠标滚轮事件的处理
+void My::Label::wheelEvent(QWheelEvent *event){
+    // 滚轮缩放：以光标为中心缩放，并调整滚动条保持焦点位置
+    if(pixmap->isNull()){
+        event->accept();
+        return;
+    }
 
+    const double oldScale = zoomLevel;
+    const double stepUp = 1.2;
+    const double stepDown = 1.0/stepUp;
+    const QPoint delta = event->angleDelta();
+    double newScale = oldScale * (delta.y()>0 ? stepUp : stepDown);
+    // 边界限制
+    newScale = std::max<double>(minZoomLevel, std::min<double>(maxZoomLevel, newScale));
 
+    // 若缩放未变化，直接返回
+    if(qFuzzyCompare(newScale, oldScale)){
+        event->accept();
+        return;
+    }
+
+    {
+        auto sarea = manager ? manager->getScrollArea() : nullptr;
+        if(sarea){
+            auto hBar = sarea->horizontalScrollBar();
+            auto vBar = sarea->verticalScrollBar();
+
+            // 当前内容下，鼠标对应的内容坐标（label坐标）
+            const QPointF contentPos = event->pos();
+            const double r = newScale / oldScale;
+
+            // 计算新的滚动条值，保持鼠标处内容位置不动
+            if(hBar){
+                const int newH = int((r - 1.0) * contentPos.x()) + hBar->value();
+                const int newContentW = int(pixmap->width() * newScale);
+                const int maxH = std::max(0, newContentW - sarea->viewport()->width());
+                hBar->setValue(std::max(0, std::min(maxH, newH)));
+            }
+            if(vBar){
+                const int newV = int((r - 1.0) * contentPos.y()) + vBar->value();
+                const int newContentH = int(pixmap->height() * newScale);
+                const int maxV = std::max(0, newContentH - sarea->viewport()->height());
+                vBar->setValue(std::max(0, std::min(maxV, newV)));
+            }
+        }
+    }
+
+    zoomLevel = float(newScale);
+    update();
+    event->accept();
+    return;
+}

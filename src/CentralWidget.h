@@ -104,6 +104,7 @@ public:
     /// \brief 关闭文件功能
     virtual void closeFile();
     virtual ~CentralWidget()=0;
+
 };
 
 #endif // CENTRALWIDGET_H

@@ -18,17 +18,19 @@
 #include<QSettings>
 #include<QTimer>
 #include "mainwindow.h"
+#include"Parse.h"
 #include"Command2D.h"
 #include"Command3D.h"
 #include"Label.h"
 #include"Label3D.h"
 #include"inference.h"
 
-
 /// \brief 构造函数，各个组件的初始化以及信号槽的连接
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
+    //ui->setupUi(this);
+
     //各组件初始化
     actionsinit=new ActionsInit(this);
     mbarinit=new MenubarInit(this);
@@ -67,6 +69,12 @@ MainWindow::MainWindow(QWidget *parent)
     playbackTimer->setInterval(playbackInterval);
     connect(playbackTimer, &QTimer::timeout, this, &MainWindow::nextimage);
 
+    // 自动保存定时器（单次去抖）
+    autosaveTimer = new QTimer(this);
+    autosaveTimer->setInterval(autosaveDelayMs);
+    autosaveTimer->setSingleShot(true);
+    connect(autosaveTimer, &QTimer::timeout, this, [this](){ performAutosave(); });
+
     //中心组件右键菜单
     QMenu* m1=actionsinit->setUpCentralWidget();
     centralwidget2d->label->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -77,7 +85,6 @@ MainWindow::MainWindow(QWidget *parent)
     labelsinit->dwLabels->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(labelsinit->dwLabels,&QDockWidget::customContextMenuRequested,[=](){m2->exec(QCursor::pos());});
 
-
     //当中心组件内的标注发生改变时，调用标签列表的槽函数进行同步
     connect(centralwidget,&My::CentralWidget::labelChanged,labelsinit,&LabelsDWInit::changeLabel);
 
@@ -86,6 +93,10 @@ MainWindow::MainWindow(QWidget *parent)
 
     //当中心组件解析完毕时，调用标签列表组件的槽函数同步显示标签列表
     connect(centralwidget,&My::CentralWidget::labelsFinished,labelsinit,&LabelsDWInit::showLabels);
+
+    //当中心组件解析完毕时，调用窗口自适应调整槽函数居中显示图像
+    //connect(centralwidget,&My::CentralWidget::labelsFinished,this,&MainWindow::fitwindow);
+    connect(this, &MainWindow::statusInit,this,&MainWindow::fitwindow);
 
     //当中心组件内的标注发生删除时，调用标签列表的槽函数进行同步
     connect(centralwidget,&My::CentralWidget::labelDeleted,labelsinit,&LabelsDWInit::deleteLabel);
@@ -96,18 +107,19 @@ MainWindow::MainWindow(QWidget *parent)
     //当中心组件内的标注选中状态发生改变时，主窗口同步状态
     connect(centralwidget,&My::CentralWidget::selectedChanged,labelsinit,&LabelsDWInit::changeSelected);
 
+    // 自动保存：监听标注新增/变更/删除
+    connect(centralwidget,&My::CentralWidget::labelChanged,this,[this](int, My::Shape*){ scheduleAutosave(); });
+    connect(centralwidget,&My::CentralWidget::labelAdded,this,[this](My::Shape*, int){ scheduleAutosave(); });
+    connect(centralwidget,&My::CentralWidget::labelDeleted,this,[this](int){ scheduleAutosave(); });
 
     //当主窗口状态初始化时，调用负责所有QAction的组件进行初始化
     connect(this,&MainWindow::statusInit,actionsinit,&ActionsInit::initStatus);
-
-
 
     //当文件切换时，调用中心组件的解析函数进行相应的文件同步
     connect(this,&MainWindow::fileNameChanged,centralwidget,&My::CentralWidget::parse);
 
     //当文件列表组件选中状态发生改变时，主窗口同时更改当前文件
     connect(filesinit->lw,&QListWidget::currentItemChanged,this,&MainWindow::changefile);
-
 
     //当标签列表中的标注状态发生改变时，中心组件进行同步，主要同步标签列表中item的check状态，进行是否显示状态的更新
     connect(labelsinit->lw,&QListWidget::itemChanged,centralwidget,&My::CentralWidget::changeShapeLabel);
@@ -126,7 +138,14 @@ MainWindow::MainWindow(QWidget *parent)
     //设置窗口图标
     this->setWindowTitle("DL1.0");
     this->setWindowIcon(QIcon(":/icons/icons/dl.jpeg"));
+
+    // 默认开启自动保存
+    if(actionsinit && actionsinit->actions()->contains("Save Automatically")){
+        actionsinit->actions()->value("Save Automatically")->setChecked(true);
+        saveautomatically();
+    }
 }
+
 void MainWindow::updateOnnxModeLabel(){
     if(!modelStatusLabel) return;
     switch(onnxMode){
@@ -196,10 +215,16 @@ void MainWindow::changefile(QListWidgetItem* current,QListWidgetItem* previous){
     filesinit->changeState(previous);
 
     //更改文件
+    if(!current){
+        // 无当前项，直接返回避免空指针
+        return;
+    }
     fileName=current->text();
 
-    //发送信号
+    //发送文件打开信号
     emit(fileNameChanged(fileName,""));
+
+    //状态初始化
     emit(statusInit(true));
 
     //重新连接
@@ -220,21 +245,33 @@ void MainWindow::nextimage(){
     if(mode==My::TwoD){
         // 保存当前选中的项目
         QListWidgetItem* previous = filesinit->lw->currentItem();
-        
+
+        // 临时断开标签列表信号，防止切换过程中 selection 改变回调访问旧数据
+        disconnect(labelsinit->lw,&QListWidget::itemChanged,centralwidget,&My::CentralWidget::changeShapeLabel);
+        disconnect(labelsinit->lw,&QListWidget::itemSelectionChanged,centralwidget,&My::CentralWidget::changeSelected);
+
         bool success = filesinit->nextImage(fileName);
-        
+
         if(success){
             // 更新文件列表的勾选状态
             filesinit->changeState(previous);
             emit(fileNameChanged(fileName,""));
+            // 状态初始化（与 changefile 行为一致）
+            emit(statusInit(true));
+            // 重新连接标签列表信号
+            connect(labelsinit->lw,&QListWidget::itemChanged,centralwidget,&My::CentralWidget::changeShapeLabel);
+            connect(labelsinit->lw,&QListWidget::itemSelectionChanged,centralwidget,&My::CentralWidget::changeSelected);
         } else {
             // 到达最后一张图像
             if(isPlaying){
                 stopPlayback();
-                QMessageBox::information(this, "Playback", "Detect All Image");
+                QMessageBox::information(this, "Playback", "Detect Finish");
             } else {
                 QMessageBox::information(this, "Next Image", "This is the last image");
             }
+            // 失败亦确保信号恢复
+            connect(labelsinit->lw,&QListWidget::itemChanged,centralwidget,&My::CentralWidget::changeShapeLabel);
+            connect(labelsinit->lw,&QListWidget::itemSelectionChanged,centralwidget,&My::CentralWidget::changeSelected);
         }
     }
 
@@ -258,16 +295,28 @@ void MainWindow::previmage(){
     if(mode==My::TwoD){
         // 保存当前选中的项目
         QListWidgetItem* previous = filesinit->lw->currentItem();
-        
+
+        // 临时断开标签列表信号，防止切换过程中 selection 改变回调访问旧数据
+        disconnect(labelsinit->lw,&QListWidget::itemChanged,centralwidget,&My::CentralWidget::changeShapeLabel);
+        disconnect(labelsinit->lw,&QListWidget::itemSelectionChanged,centralwidget,&My::CentralWidget::changeSelected);
+
         bool success = filesinit->prevImage(fileName);
-        
+
         if(success){
             // 更新文件列表的勾选状态
             filesinit->changeState(previous);
             emit(fileNameChanged(fileName,""));
+            // 状态初始化（与 changefile 行为一致）
+            emit(statusInit(true));
+            // 重新连接标签列表信号
+            connect(labelsinit->lw,&QListWidget::itemChanged,centralwidget,&My::CentralWidget::changeShapeLabel);
+            connect(labelsinit->lw,&QListWidget::itemSelectionChanged,centralwidget,&My::CentralWidget::changeSelected);
         } else {
             // 到达第一张图像
             QMessageBox::information(this, "Previous Image", "This is the first image");
+            // 失败亦确保信号恢复
+            connect(labelsinit->lw,&QListWidget::itemChanged,centralwidget,&My::CentralWidget::changeShapeLabel);
+            connect(labelsinit->lw,&QListWidget::itemSelectionChanged,centralwidget,&My::CentralWidget::changeSelected);
         }
     }
     if(mode==My::ThreeD){
@@ -314,7 +363,22 @@ void MainWindow::save(){
 void MainWindow::saveas(){}
 
 /// \brief 自动保存
-void MainWindow::saveautomatically(){}
+void MainWindow::saveautomatically(){
+    bool checked = false;
+    if(actionsinit && actionsinit->actions()->contains("Save Automatically")){
+        checked = actionsinit->actions()->value("Save Automatically")->isChecked();
+    }
+    autosaveEnabled = checked;
+    if(!autosaveEnabled && autosaveTimer){
+        autosaveTimer->stop();
+    }
+    statusBar()->showMessage(autosaveEnabled ? "Auto Save: ON" : "Auto Save: OFF", 1500);
+
+    // 开启时立即计划一次保存
+    if(autosaveEnabled){
+        scheduleAutosave();
+    }
+}
 
 /// \brief 切换输出文件夹
 void MainWindow::changeoutputdir(){}
@@ -448,7 +512,7 @@ void MainWindow::editlabel(){
 
 
 /// \brief 删除标注
-void MainWindow::deletepolygons(){ 
+void MainWindow::deletepolygons(){
 
     //先断开连接，便于选中状态处理
     disconnect(labelsinit->lw,&QListWidget::itemSelectionChanged,centralwidget,&My::CentralWidget::changeSelected);
@@ -551,10 +615,23 @@ void MainWindow::magnifier(bool b){
 
 /// \brief 处理按键事件
 void MainWindow::keyPressEvent(QKeyEvent *event){
-    if(event->key()==Qt::Key_Enter || event->key()==Qt::Key_Return || event->key()==Qt::Key_Escape)
+    // 单键快捷键：W -> 创建矩形（仅 2D 模式）
+    if(event->key()==Qt::Key_W && mode==My::TwoD){
+        createrectangle();
+        return;
+    }
+
+    // 回车/确认/ESC 透传给中心组件处理（如结束创建、撤销一步等）
+    if(event->key()==Qt::Key_Enter || event->key()==Qt::Key_Return || event->key()==Qt::Key_Escape){
         centralwidget->keyPressHandle(event->key());
-    else
-        QMainWindow::keyPressEvent(event);
+        // ESC 退出标注模式，回到编辑模式
+        if(event->key()==Qt::Key_Escape && status!=My::Edit){
+            editpolygons();
+        }
+        return;
+    }
+
+    QMainWindow::keyPressEvent(event);
 }
 
 
@@ -678,7 +755,7 @@ void MainWindow::toggle3d(bool b){
         disconnect(filesinit->lw,&QListWidget::currentItemChanged,this,&MainWindow::changefile);
         filesinit->lw->clear();
 
-        mode=My::ThreeD;    
+        mode=My::ThreeD;
 
 //        delete centralwidget;
         centralwidget=new CentralWInit3D(this);
@@ -700,6 +777,11 @@ void MainWindow::toggle3d(bool b){
 
         connect(labelsinit->lw,&QListWidget::itemChanged,centralwidget,&My::CentralWidget::changeShapeLabel);
         connect(labelsinit->lw,&QListWidget::itemSelectionChanged,centralwidget,&My::CentralWidget::changeSelected);
+
+        // 自动保存：重新连接信号
+        connect(centralwidget,&My::CentralWidget::labelChanged,this,[this](int, My::Shape*){ scheduleAutosave(); });
+        connect(centralwidget,&My::CentralWidget::labelAdded,this,[this](My::Shape*, int){ scheduleAutosave(); });
+        connect(centralwidget,&My::CentralWidget::labelDeleted,this,[this](int){ scheduleAutosave(); });
 
     }
     else{
@@ -749,6 +831,11 @@ void MainWindow::toggle3d(bool b){
         QMenu* m1=actionsinit->setUpCentralWidget();
         centralwidget2d->label->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(centralwidget2d->label,&QLabel::customContextMenuRequested,[=](){m1->exec(QCursor::pos());});
+
+        // 自动保存：重新连接信号
+        connect(centralwidget,&My::CentralWidget::labelChanged,this,[this](int, My::Shape*){ scheduleAutosave(); });
+        connect(centralwidget,&My::CentralWidget::labelAdded,this,[this](My::Shape*, int){ scheduleAutosave(); });
+        connect(centralwidget,&My::CentralWidget::labelDeleted,this,[this](int){ scheduleAutosave(); });
    }
 }
 
@@ -791,4 +878,30 @@ void MainWindow::togglePlayback(){
 MainWindow::~MainWindow()
 {
 
+}
+
+// 计划一次自动保存（去抖）
+void MainWindow::scheduleAutosave(){
+    if(!autosaveEnabled) return;
+    if(fileName.isEmpty()) return;
+    if(!autosaveTimer) return;
+    autosaveTimer->start(autosaveDelayMs);
+}
+
+// 执行自动保存（无提示）
+void MainWindow::performAutosave(){
+    if(!autosaveEnabled) return;
+    if(fileName.isEmpty()) return;
+
+    if(mode==My::TwoD){
+        auto cw = qobject_cast<CentralWInit2D*>(centralwidget);
+        if(cw && cw->label){
+            My::Parse::write(fileName, cw->label->shapes);
+        }
+    } else if(mode==My::ThreeD){
+        auto cw3 = qobject_cast<CentralWInit3D*>(centralwidget);
+        if(cw3){
+            My::Parse::write3D(fileName, cw3->shapes);
+        }
+    }
 }
